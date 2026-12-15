@@ -1,0 +1,3 @@
+model,valid_filtered,test_all,test_filtered
+board + unreliable puzzles,166.79025268554688,172.7606658935547,167.3201141357422
+with five-network average (55% board),159.56084343083148,167.93996924706545,160.08939798576142

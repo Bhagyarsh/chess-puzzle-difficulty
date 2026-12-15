@@ -1,0 +1,2 @@
+model,share_earlier,share_graph,share_graph_all,valid_filtered,test_all,test_filtered,mse_all,mse_filtered
+final combination,0.4,0.25,0.35,149.0687626913592,158.19007355902446,149.55153568665966,46594.38328240173,41589.79983981612

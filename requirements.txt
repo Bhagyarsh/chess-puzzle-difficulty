@@ -1,0 +1,10 @@
+# Versions used (Python 3.13). The GPU steps need an NVIDIA card with CUDA.
+chess==2.0.0
+numpy==2.5.5
+pandas==3.1.2
+zstandard==0.26.0
+lightgbm==4.7.0
+xgboost==3.4.1
+torch==2.15.0
+catboost==1.2.10
+scikit-learn==1.10.0

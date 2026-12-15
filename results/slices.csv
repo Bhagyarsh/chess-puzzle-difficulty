@@ -1,0 +1,64 @@
+model,slice,value,n,mae,rise
+nothing removed,all,all,415909,179.50777,0.0
+nothing removed,solver moves,1,49213,139.08455,0.0
+nothing removed,solver moves,2,215894,171.33438,0.0
+nothing removed,solver moves,3,119650,199.26308,0.0
+nothing removed,solver moves,4 or more,31152,224.1346,0.0
+nothing removed,rating,under 1200,132446,143.11777,0.0
+nothing removed,rating,1200 to 1599,121107,158.38269,0.0
+nothing removed,rating,1600 to 1999,98330,177.84303,0.0
+nothing removed,rating,2000 and up,64026,297.30054,0.0
+without later-move features,all,all,415909,192.4446,12.936829
+without later-move features,solver moves,1,49213,138.52216,-0.5623932
+without later-move features,solver moves,2,215894,182.34955,11.015167
+without later-move features,solver moves,3,119650,218.78014,19.51706
+without later-move features,solver moves,4 or more,31152,246.44083,22.306229
+without later-move features,rating,under 1200,132446,156.72983,13.612061
+without later-move features,rating,1200 to 1599,121107,167.86807,9.485382
+without later-move features,rating,1600 to 1999,98330,184.36868,6.52565
+without later-move features,rating,2000 and up,64026,325.21512,27.914581
+without anything after move 1,all,all,415909,223.2402,43.732437
+without anything after move 1,solver moves,1,49213,141.04778,1.9632263
+without anything after move 1,solver moves,2,215894,204.03772,32.70334
+without anything after move 1,solver moves,3,119650,257.25745,57.99437
+without anything after move 1,solver moves,4 or more,31152,355.51007,131.37547
+without anything after move 1,rating,under 1200,132446,187.65335,44.535583
+without anything after move 1,rating,1200 to 1599,121107,170.24406,11.861374
+without anything after move 1,rating,1600 to 1999,98330,199.62096,21.777924
+without anything after move 1,rating,2000 and up,64026,433.37387,136.07333
+without tempting-move features,all,all,415909,188.04085,8.533081
+without tempting-move features,solver moves,1,49213,148.18796,9.103409
+without tempting-move features,solver moves,2,215894,180.92653,9.592148
+without tempting-move features,solver moves,3,119650,207.00192,7.738846
+without tempting-move features,solver moves,4 or more,31152,227.4774,3.342804
+without tempting-move features,rating,under 1200,132446,150.63177,7.5140076
+without tempting-move features,rating,1200 to 1599,121107,165.91693,7.5342407
+without tempting-move features,rating,1600 to 1999,98330,187.13434,9.291306
+without tempting-move features,rating,2000 and up,64026,308.66647,11.365936
+without later and tempting,all,all,415909,201.31154,21.803772
+without later and tempting,solver moves,1,49213,147.58629,8.5017395
+without later and tempting,solver moves,2,215894,192.3576,21.023224
+without later and tempting,solver moves,3,119650,226.85724,27.594162
+without later and tempting,solver moves,4 or more,31152,250.1218,25.987198
+without later and tempting,rating,under 1200,132446,165.39636,22.278595
+without later and tempting,rating,1200 to 1599,121107,175.54573,17.16304
+without later and tempting,rating,1600 to 1999,98330,193.07799,15.234955
+without later and tempting,rating,2000 and up,64026,336.98843,39.687897
+without look-ahead,all,all,415909,180.54807,1.0402985
+without look-ahead,solver moves,1,49213,143.05788,3.9733276
+without look-ahead,solver moves,2,215894,172.11313,0.77874756
+without look-ahead,solver moves,3,119650,199.82281,0.55973816
+without look-ahead,solver moves,4 or more,31152,224.19987,0.0652771
+without look-ahead,rating,under 1200,132446,144.24278,1.1250153
+without look-ahead,rating,1200 to 1599,121107,159.25984,0.8771515
+without look-ahead,rating,1600 to 1999,98330,178.81847,0.97543335
+without look-ahead,rating,2000 and up,64026,298.57382,1.2732849
+"after move 1 hidden, length kept",all,all,415909,206.61809,27.110321
+"after move 1 hidden, length kept",solver moves,1,49213,140.07956,0.9950104
+"after move 1 hidden, length kept",solver moves,2,215894,195.34059,24.00621
+"after move 1 hidden, length kept",solver moves,3,119650,238.98384,39.720764
+"after move 1 hidden, length kept",solver moves,4 or more,31152,265.5788,41.4442
+"after move 1 hidden, length kept",rating,under 1200,132446,170.25256,27.134796
+"after move 1 hidden, length kept",rating,1200 to 1599,121107,170.27042,11.887726
+"after move 1 hidden, length kept",rating,1600 to 1999,98330,193.05637,15.213333
+"after move 1 hidden, length kept",rating,2000 and up,64026,371.42532,74.12479

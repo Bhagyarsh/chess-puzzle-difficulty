@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+data/*
+!data/README.md
+results/model_*
+results/network.pt
+results/preds/
+results/*_log.txt

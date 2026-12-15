@@ -1,0 +1,3 @@
+model,bucket8_n,bucket8_n_filtered,bucket8_all,bucket8_filtered,bucket8_mse_all,bucket8_mse_filtered,heldout_n,heldout_n_filtered,heldout_all,heldout_filtered,heldout_mse_all,heldout_mse_filtered
+gnn,622233,415909,168.96028,159.43901,53181.28,47297.12,622647,416208,169.22179,159.90982,53374.89,47633.246
+gnn_all_p40_drop0.1,622233,415909,164.93636,157.5592,51135.484,46655.844,622647,416208,164.82483,157.69786,51031.332,46738.137

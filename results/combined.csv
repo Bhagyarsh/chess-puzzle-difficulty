@@ -1,0 +1,3 @@
+model,weights,valid_filtered,test_all,test_filtered
+without trees,board_more=0.40 board=0.30 seeds=0.30 trees_big=0.00,157.55338526053424,166.36034492755863,158.03964167632162
+with 255-leaf trees,board_more=0.40 board=0.25 seeds=0.20 trees_big=0.15,157.29946025571041,165.59229745842714,157.81857702682265

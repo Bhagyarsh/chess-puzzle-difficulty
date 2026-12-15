@@ -1,0 +1,2 @@
+model,trees,valid_filtered,test_all,test_filtered,rmse_all
+xgboost,15000,178.95499,189.0231,179.50777,252.77986
