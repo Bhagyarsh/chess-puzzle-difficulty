@@ -1,0 +1,2 @@
+model,trees,valid_filtered,test_all,test_filtered
+lgbm_seed43,15000,178.68668940346234,188.3079780163052,179.30360151302287

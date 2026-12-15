@@ -1,0 +1,2 @@
+model,trees,valid_filtered,test_all,test_filtered
+xgb_seed43,14999,178.97168,188.97717,179.48076

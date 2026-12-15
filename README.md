@@ -62,6 +62,7 @@ in this order:
 | 9 | `baselines.py` | ridge, random forest and CatBoost |
 | 10 | `gnn.py all passes=40 dropout=0.1`, then `final_ensemble.py` | longer graph network and the best combination |
 | 11 | `heldout.py graphs`, or `heldout.py train` then `score` | one-time check on the held-out puzzles (group 9); `score` refuses a second run |
+| 12 | `gnn.py seed=2`, `gnn.py seed=3`, `seeds.py lgbm 43 44`, `seeds.py xgb 43 44` | repeat runs with other random seeds (results/seeds, gnn_seed2.csv, gnn_seed3.csv) |
 
 We used 62 GB of RAM, 20 CPU threads and an 8 GB RTX 4060. The full run takes
 many hours.
