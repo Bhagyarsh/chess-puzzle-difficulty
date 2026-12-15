@@ -1,0 +1,553 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+
+\begin{document}
+
+\title{Predicting Chess Puzzle Difficulty from Explainable Features}
+
+% Fill in before submitting. Remove the name and email if review is double-blind.
+\author{\IEEEauthorblockN{Bhagyarsh [Surname]}
+\IEEEauthorblockA{Independent Researcher\\
+{[}City, Country{]}\\
+{[}email address{]}}}
+
+\maketitle
+
+\begin{abstract}
+A new chess puzzle has no difficulty rating until many players have tried it. We
+predict the Lichess puzzle rating from the position and solution, using 202
+features computed by our own code and no theme tags. Trained on up to 4.4 million
+puzzles, boosted trees reach a mean absolute error (MAE) of 179.2 rating points
+on all test puzzles. A graph network over attacks, defences and solution moves
+reaches 164.9, and a weighted average of models 158.2, which also holds on 622,647
+puzzles kept aside until the end. Removing groups of features shows that play after the
+first move carries much of the difficulty. Hiding it, while keeping the solution
+length, raises the error of an XGBoost model from 179.5 to 206.6 on reliably
+rated puzzles. The effect is largest for puzzles rated 2000 and above.
+\end{abstract}
+
+\begin{IEEEkeywords}
+chess puzzles, difficulty estimation, Glicko-2, gradient boosted trees, graph
+neural networks, feature removal study
+\end{IEEEkeywords}
+
+\section{Introduction}
+A chess puzzle is a position with a known sequence of winning moves
+(Fig.~\ref{fig:example}). Lichess gives each puzzle a Glicko-2
+rating~\cite{glicko}, learned from many solving attempts. A new puzzle has no
+reliable rating until enough people have tried it, so an estimate from the
+position and solution alone is useful for training tools and puzzle selection.
+
+The strongest published approaches rely on neural networks that read the board,
+often built on chess-specific models~\cite{woodruff,bjorkqvist}. Their accuracy
+is high, but it is hard to say why a particular puzzle is judged difficult.
+
+We make three contributions:
+\begin{itemize}
+\item a set of 202 features computed from the position and solution, without
+themes assigned by Lichess;
+\item a comparison, on millions of puzzles, of boosted trees and neural networks,
+including a graph network over attacks, defences and solution moves;
+\item a removal study measuring how much later moves and tempting wrong moves
+contribute to difficulty.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics{figures/example.pdf}
+\caption{Lichess puzzle 0KIHp, rated 1377. White plays 1.~Qd3+, attacking the
+king and the rook (dashed), and after 1\ldots~Kg7 wins the rook with 2.~Qxa6.}
+\label{fig:example}
+\end{figure}
+
+\section{Related Work}
+\subsubsection*{Human difficulty}
+Hristova et al.~\cite{hristova} studied how players judge tactical problems and
+noted that seemingly good moves can make a position harder. Stoiljkovikj et
+al.~\cite{stoiljkovikj} proposed a computational model of problem difficulty.
+
+\subsubsection*{Deep learning}
+GlickFormer~\cite{milosz} applies a transformer to puzzle positions and reports
+an MAE of 217.7 rating points on its own test set; it placed 11th in the IEEE
+BigData 2024 Cup~\cite{cup}. Omori and Tadepalli~\cite{omori} use a CNN-LSTM to
+estimate ratings from moves and clock times.
+
+\subsubsection*{Competitions}
+In the IEEE BigData 2024 Cup, the winning entry built on the Maia and Leela chess
+networks~\cite{woodruff}, and the second-place entry used a network modelled on
+human problem solving~\cite{schutt}. The FedCSIS 2025 winner combined a
+fine-tuned Maia-2 model~\cite{maia2} with engine and hand-made
+features~\cite{bjorkqvist}. Hand-made features are therefore not new, and neither
+is the idea that tempting moves matter. Our contribution is to measure their
+effect across millions of puzzles.
+
+\section{Data}
+We use the public Lichess puzzle database (CC0)~\cite{lichess}, file dated
+1~December 2026, with 6,217,718 puzzles. Each puzzle has a position, the solution
+moves and a rating. The first listed move is the opponent's, so the solver starts
+from the position after it. Positions are mirrored so that the solver always
+plays White.
+
+A rating counts as \emph{reliable} if its rating deviation is at most 90 and the
+puzzle has at least 100 plays; 4,156,489 puzzles pass this filter. Puzzles are
+split by source game into ten groups, so one game never appears in two sets
+(Table~\ref{tab:split}). Within the test set, 415,909 puzzles pass the filter,
+and we report figures for both. Group 9 was kept untouched until the models were
+final; 416,208 of its puzzles pass the filter.
+
+Some runs also train on 1,442,636 less reliable puzzles from groups 0--6. Each
+gets a weight between 0.05 and 1, lower for a high rating deviation or few plays.
+
+\begin{table}[t]
+\caption{Data split}
+\label{tab:split}
+\centering
+\begin{tabular}{llll}
+\toprule
+Set & Groups & Filter & Puzzles\\
+\midrule
+Training & 0--6 & reliable only & 2,908,686\\
+Validation & 7 & reliable only & 415,686\\
+Test & 8 & none & 622,233\\
+Held out & 9 & none & 622,647\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Method}
+\subsection{Features}
+Each puzzle is described by 202 numbers computed with the python-chess
+library~\cite{pythonchess} (Table~\ref{tab:features}). Lichess theme tags are not
+used. The tactic detectors are our own simple rules. Five features are constant
+and carry no information. The look-ahead group is a very small search, so the
+removal study reports what it adds.
+
+\begin{table}[t]
+\caption{Feature groups}
+\label{tab:features}
+\centering
+\begin{tabular}{lrp{4.4cm}}
+\toprule
+Group & Count & Examples\\
+\midrule
+Basic & 36 & solution length, moving piece, direction, checks and captures available\\
+Captures, safety & 30 & undefended pieces, other good captures, squares around each king\\
+Tactic detectors & 20 & fork, pin, skewer, discovered attack, back-rank mate\\
+Later moves & 48 & second, third and last moves, opponent's choices\\
+Position & 55 & mobility, pawn structure, king shelter\\
+Exchanges & 8 & whether a capture or check wins or loses material\\
+Look-ahead & 5 & threats of mate or material gain\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Models}
+\textbf{Boosted trees.} We use LightGBM~\cite{lightgbm} with absolute-error loss,
+learning rate 0.05 and at most 15,000 trees, with early stopping. We use 63
+leaves per tree, and also a larger model with 255. XGBoost~\cite{xgboost} is
+used for comparison and for the removal study.
+
+\textbf{Plain network.} Four layers of 512 units on the 202 features, with batch
+normalisation, GELU activation and 10\% dropout, trained with AdamW and a
+one-cycle learning rate. We also average five of them, and try a residual design.
+
+\textbf{Board network.} A convolutional network with eight residual blocks reads
+the start position, the end position and the squares of up to eight solution
+moves. It also receives the 202 features.
+
+\textbf{Graph network.} The 64 squares are the nodes of a graph, linked by which
+piece attacks or defends which square, in the start and end positions, and by the
+solution moves. Six message-passing layers of width 96 use separate weights for
+each of 12 link types and direction, in the manner of relational graph
+networks~\cite{rgcn}. Each layer also receives the average over the board. The
+output reads the average and maximum over the squares, the squares of the
+solution moves and the 202 features. It has about 1.2 million weights and is
+trained for 24 passes on the reliable puzzles. A second copy is trained for 40
+passes with 10\% dropout on the reliable and less reliable puzzles together.
+
+The final prediction is a weighted average (Fig.~\ref{fig:method}). The error
+measure is the MAE in rating points. Stopping points and mixing weights are
+chosen on validation data: reliable puzzles for the networks and the XGBoost
+models, all puzzles for some boosted-tree runs.
+
+\begin{figure}[t]
+\centering
+\includegraphics{figures/method.pdf}
+\caption{The final combination and its weights.}
+\label{fig:method}
+\end{figure}
+
+\section{Results}
+An average of networks and boosted trees reaches an MAE of 158.2 on all test
+puzzles and 149.6 on reliable ones. The best single model, the graph network
+trained on more data, reaches 164.9 and 157.6.
+
+\subsection{Simple Baselines}
+Table~\ref{tab:base} gives reference points on the same 202 features. Ridge
+regression and CatBoost~\cite{catboost} use the 2.9 million reliable training
+puzzles; the random forest of 100 trees uses a sample of 400,000. CatBoost, with
+trees of depth 6, was still improving at its limit of 15,000 trees.
+
+\begin{table}[t]
+\caption{Simple baselines: MAE on the test set}
+\label{tab:base}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Model & Reliable & All\\
+\midrule
+Mean rating & 381.9 & 457.8\\
+Ridge regression & 244.8 & 258.7\\
+Random forest & 211.5 & 225.0\\
+CatBoost & 187.1 & 196.5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Boosted Trees}
+Table~\ref{tab:trees} shows the effect of features, data and model size. The
+36-feature all-puzzle figure comes from a random sample of 100,000 puzzles; rows
+with 400,000 training puzzles were tested on 100,000 reliable puzzles. XGBoost
+and LightGBM with 63 leaves differ by less than one point. Both reached the
+15,000-tree limit, and each was run once.
+
+\begin{table}[t]
+\caption{Boosted trees: MAE on the test set}
+\label{tab:trees}
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Model (leaves) & Features & Training & Reliable & All\\
+\midrule
+LightGBM (63) & 36 & 2.9M & 222.8 & 233.8\\
+LightGBM (63) & 66 & 0.4M & 216.2 & --\\
+LightGBM (63) & 202 & 0.4M & 191.7 & --\\
+LightGBM (63) & 202 & 2.9M & 179.2 & 188.2\\
+XGBoost (63) & 202 & 2.9M & 179.5 & 189.0\\
+LightGBM (63) & 202 & 4.4M & 179.7 & 184.7\\
+LightGBM (255) & 202 & 4.4M & 173.9 & 179.2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Neural Networks and Averaging}
+Table~\ref{tab:nets} lists the networks and their combinations. Training on
+less reliable puzzles lowered the board network's error on all puzzles from 177.8
+to 172.8. Averaging the 255-leaf trees with one plain network gives 170.2 on
+reliable puzzles and 177.0 on all. On the same 2.9 million training puzzles, the
+graph network improves on the board network from 177.8 to 169.0 on all puzzles
+and from 169.6 to 159.4 on reliable ones. Adding it to the previous best average,
+with a weight of 45\% chosen on validation data, lowers the error by about four
+points. The copy trained on 4.4 million puzzles for 40 passes with dropout
+reaches 164.9 and 157.6; three settings changed together, so the gain cannot be
+assigned to any one of them. With both graph networks, the average reaches 158.2
+and 149.6. Its weights are 0.25 and 0.35 for the two graph networks and 0.40 for
+the earlier combination.
+
+\begin{table}[t]
+\caption{Neural networks and averages: MAE on the test set}
+\label{tab:nets}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Model & Training & Reliable & All\\
+\midrule
+Plain, 30 passes & 2.9M & 177.3 & 186.2\\
+Plain, 90 passes & 2.9M & 176.9 & 186.2\\
+Residual & 2.9M & 179.9 & 188.3\\
+Five plain, averaged & 2.9M & 172.2 & 181.7\\
+Board & 2.9M & 169.6 & 177.8\\
+Board, more data & 4.4M & 167.3 & 172.8\\
+Board (4.4M) + five plain & mixed & 160.1 & 167.9\\
+Both boards + five plain & mixed & 158.0 & 166.4\\
+\quad + 255-leaf trees & mixed & 157.8 & 165.6\\
+Graph & 2.9M & 159.4 & 169.0\\
+All of the above + graph & mixed & 152.3 & 161.4\\
+Graph, more data, 40 passes & 4.4M & 157.6 & 164.9\\
+All, with both graph networks & mixed & 149.6 & 158.2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison with Published Work}
+GlickFormer reports 217.7 on its own unfiltered test set~\cite{milosz}. Our
+unfiltered figures (158.2 combined, 164.9 single model) come from a different
+sample and a later database, so this is not a direct comparison. The FedCSIS 2025
+winner reports a mean squared error of 35,400 on its own 50,000-puzzle test
+set~\cite{bjorkqvist}. Our combination has 46,594 on our test set. That winner is
+likely considerably stronger, although the test sets again differ.
+
+\subsection{Held-Out Check}
+After all choices were made, we scored the held-out group once. The graph
+networks and the 255-leaf trees were scored as saved. The board networks and the
+five plain networks had not been saved, so we trained them again with the same
+settings and kept them; the combination weights were fixed beforehand
+(0.40, 0.25, 0.35) and nothing was tuned on group 9. Table~\ref{tab:held} shows
+that the errors match those on the test set to within one point. The combination
+has a mean squared error of 46,554 on all held-out puzzles and 41,671 on reliable
+ones. The retrained networks give 158.1 and 149.5 on the test set, against 158.2
+and 149.6 for the first training.
+
+\begin{table}[t]
+\caption{MAE on the test set and the held-out set (one run each). The first
+row and the board row use the networks trained again.}
+\label{tab:held}
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Test} & \multicolumn{2}{c}{Held out}\\
+Model & Reliable & All & Reliable & All\\
+\midrule
+Average of models & 149.5 & 158.1 & 149.7 & 158.2\\
+Graph, more data & 157.6 & 164.9 & 157.7 & 164.8\\
+Graph & 159.4 & 169.0 & 159.9 & 169.2\\
+Board & 169.6 & 177.8 & 169.6 & 177.8\\
+255-leaf trees & 173.9 & 179.2 & 173.8 & 179.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Repeat Runs}
+Table~\ref{tab:seeds} repeats three models with different random seeds. For the
+graph network the seed sets both the starting weights and the order of the
+puzzles. The results differ by less than 0.2 points between runs, far less than
+the gaps between model types. The longer graph run (164.9), the board networks
+and the removal tests were run once.
+
+\begin{table}[t]
+\caption{MAE on the test set over three seeds: mean $\pm$ standard deviation}
+\label{tab:seeds}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Model & All & Reliable\\
+\midrule
+Graph, 2.9M puzzles & $169.03\pm0.10$ & $159.45\pm0.04$\\
+LightGBM, 63 leaves & $188.27\pm0.03$ & $179.27\pm0.03$\\
+XGBoost, 63 leaves & $189.01\pm0.03$ & $179.51\pm0.03$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Error by Rating Range}
+Table~\ref{tab:range} splits the test puzzles by true rating for the average of
+models. The error grows from 100 below 800 to 322 above 2400. The prediction is
+pulled towards the middle of the scale: low-rated puzzles are predicted too high
+and high-rated ones too low, by 312 points on average above 2400.
+
+\begin{table}[t]
+\caption{Average of models on the test set, by true rating (all puzzles)}
+\label{tab:range}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Rating & Share & MAE & Mean error\\
+\midrule
+Under 800 & 10.1\% & 100.2 & $+56.5$\\
+800--999 & 12.8\% & 108.4 & $+26.7$\\
+1000--1199 & 14.2\% & 132.2 & $+21.3$\\
+1200--1399 & 12.0\% & 148.7 & $+12.9$\\
+1400--1599 & 11.7\% & 149.6 & $+6.2$\\
+1600--1799 & 10.9\% & 158.0 & $-14.3$\\
+1800--1999 & 9.2\% & 175.9 & $-60.0$\\
+2000--2199 & 7.6\% & 197.6 & $-115.7$\\
+2200--2399 & 5.6\% & 231.6 & $-184.3$\\
+2400 and up & 5.7\% & 321.6 & $-311.8$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Removal Study: What Makes a Puzzle Hard}
+We remove one group of features at a time and retrain XGBoost with at most 63
+leaves on 2.9 million puzzles (Table~\ref{tab:removal}). Removing everything that
+describes play after the first move raises the error most, by 43.7 points. That
+includes the solution length, so we also keep the length and hide only the rest,
+which still costs 27.1 points. Look-ahead adds little. Remaining features can
+partly replace removed ones, so each rise shows only what the removed group alone
+provides. An earlier run with LightGBM on 400,000 puzzles gave similar rises.
+
+\begin{table}[t]
+\caption{Removal study, reliable test puzzles}
+\label{tab:removal}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Features removed & MAE & Rise\\
+\midrule
+None & 179.5 & 0.0\\
+Look-ahead & 180.5 & 1.0\\
+Tempting wrong moves & 188.0 & 8.5\\
+Later moves & 192.4 & 12.9\\
+Later moves and tempting moves & 201.3 & 21.8\\
+Play after move 1, length kept & 206.6 & 27.1\\
+Everything after move 1 & 223.2 & 43.7\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{By solution length}
+The effect of later play holds between puzzles of the same length
+(Fig.~\ref{fig:lengths}), so it is not only that longer puzzles are harder.
+
+\begin{figure}[t]
+\centering
+\includegraphics{figures/lengths.pdf}
+\caption{Rise in MAE by number of solver moves (XGBoost, 2.9 million training
+puzzles, one run per model).}
+\label{fig:lengths}
+\end{figure}
+
+\subsubsection{By rating}
+Table~\ref{tab:rating} groups test puzzles by their true rating. Errors are
+larger at both ends of the scale, so these rises should be read with care.
+
+\begin{table}[t]
+\caption{Rise in MAE by puzzle rating}
+\label{tab:rating}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Rating & Later play hidden, length kept & Tempting removed\\
+\midrule
+Under 1200 & 27.1 & 7.5\\
+1200--1599 & 11.9 & 7.5\\
+1600--1999 & 15.2 & 9.3\\
+2000 and up & 74.1 & 11.4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+\textbf{Difficulty goes beyond finding the first move.} Among puzzles of the same
+length, hiding later play raises the error by 24.0 points at two moves and 41.4
+at four or more.
+
+\textbf{Tempting alternatives matter, mostly in shorter puzzles.} Eleven features
+are worth 8.5 points overall, but only 3.3 in puzzles of four or more moves.
+
+\textbf{The hardest puzzles depend most on later play.} The rise is 74.1 points
+for puzzles rated 2000 and above. Grouping by true rating can exaggerate this, so
+it needs further checking.
+
+\textbf{The inputs may matter more than the tree library.} LightGBM and XGBoost
+differ by under one point on the same features. The networks that read the board
+do better, so they likely see patterns our features miss.
+
+\textbf{The model plays safe at the ends.} Easy puzzles are predicted too hard and
+very hard ones too easy (Table~\ref{tab:range}); a correction could help, but we
+have not tried one.
+
+\textbf{How the board is represented matters.} The graph network, which is told
+which pieces attack and defend each other, is clearly more accurate than the
+board network trained on the same puzzles. Each was run once.
+
+\section{Limitations}
+\begin{itemize}
+\item Predictions are pulled towards the middle of the rating scale, so the hardest
+puzzles are rated too low (Table~\ref{tab:range}).
+\item Ratings come from one website, where solvers know they face a puzzle.
+\item The solution moves are given to the model, and Lichess found them with a
+chess engine.
+\item Our test sample differs from those in published work, so comparisons are
+indicative only.
+\item The longer graph run, the board networks and each removal test were run
+once; three models were repeated with three seeds.
+\item The test set was used to report many models. The held-out group was used
+once, for the final models only; it is now spent. The board and plain networks
+used there were trained a second time.
+\end{itemize}
+
+\section{Conclusion}
+Simple features computed from a puzzle's position and solution predict its rating
+well, without running a chess engine or using a large pretrained model. The main
+finding is that much of the difficulty lies in what happens after the first move.
+Giving a network the attacks and defences as a graph also helped.
+Next steps are repeating the longer graph run, a correction for the pull towards
+the middle of the scale, and a comparison on a shared competition test set.
+
+% The link shows the author's GitHub name. Remove it if review is double-blind.
+The code, result tables and run steps are available at
+\url{https://github.com/Bhagyarsh/chess-puzzle-difficulty}.
+
+% IEEE requires AI-generated content to be disclosed here. Make this accurate
+% before submitting, and confirm you have checked everything it covers.
+\section*{Acknowledgment}
+An AI system (Claude, by Anthropic) was used to write the experiment code, run
+the experiments, draw the figures and draft the text of this paper.
+[Author to add: what was reviewed and verified.]
+
+\begin{thebibliography}{00}
+\bibitem{glicko} M. E. Glickman, ``Example of the Glicko-2 system,'' 2022.
+[Online]. Available: \url{http://www.glicko.net/glicko/glicko2.pdf}
+
+\bibitem{woodruff} T. Woodruff, O. Filatov, and M. Cognetta, ``The bread emoji
+team's submission to the IEEE BigData 2024 Cup: Predicting chess puzzle
+difficulty challenge,'' in \emph{Proc. IEEE Int. Conf. Big Data}, 2024,
+pp.~8415--8422.
+
+\bibitem{bjorkqvist} S. Bj\"orkqvist, ``Estimating the difficulty of chess
+puzzles by combining fine-tuned Maia-2 with hand-crafted and engine features,''
+in \emph{Proc. 20th Conf. Computer Science and Intelligence Systems (FedCSIS)},
+2025, pp.~801--806.
+
+\bibitem{hristova} D. Hristova, M. Guid, and I. Bratko, ``Assessing the
+difficulty of chess tactical problems,'' \emph{Int. J. Advances in Intelligent
+Systems}, vol.~7, no.~3, pp.~728--738, 2014.
+
+\bibitem{stoiljkovikj} S. Stoiljkovikj, I. Bratko, and M. Guid, ``A
+computational model for estimating the difficulty of chess problems,'' in
+\emph{Proc. 3rd Annu. Conf. Advances in Cognitive Systems}, 2015.
+
+\bibitem{milosz} S. Mi\l{}osz and P. Kapusta, ``Predicting chess puzzle
+difficulty with transformers,'' in \emph{Proc. IEEE Int. Conf. Big Data}, 2024,
+pp.~8377--8384.
+
+\bibitem{cup} J. Zy\'sko, M. \'Swiechowski, S. Stawicki, K. Jagie\l{}a,
+A. Janusz, and D. \'Sl\k{e}zak, ``IEEE Big Data Cup 2024 report: Predicting
+chess puzzle difficulty at knowledgepit.ai,'' in \emph{Proc. IEEE Int. Conf.
+Big Data}, 2024.
+
+\bibitem{omori} M. Omori and P. Tadepalli, ``Chess rating estimation from moves
+and clock times using a CNN-LSTM,'' in \emph{Proc. Int. Conf. Computers and
+Games}, Springer, 2024, pp.~3--13.
+
+\bibitem{schutt} A. Sch\"utt, T. Huber, and E. Andr\'e, ``Estimating chess
+puzzle difficulty without past game records using a human problem-solving
+inspired neural network architecture,'' in \emph{Proc. IEEE Int. Conf. Big
+Data}, 2024, pp.~8396--8402.
+
+\bibitem{maia2} Z. Tang, D. Jiao, R. McIlroy-Young, J. Kleinberg, S. Sen, and
+A. Anderson, ``Maia-2: A unified model for human-AI alignment in chess,'' in
+\emph{Advances in Neural Information Processing Systems}, vol.~37, 2024,
+pp.~20919--20944.
+
+\bibitem{lichess} Lichess, ``Lichess open database: Puzzles.'' [Online].
+Available: \url{https://database.lichess.org/#puzzles}
+
+\bibitem{pythonchess} N. Fiekas, ``python-chess: A chess library for Python.''
+[Online]. Available: \url{https://github.com/niklasf/python-chess}
+
+\bibitem{lightgbm} G. Ke \emph{et al.}, ``LightGBM: A highly efficient gradient
+boosting decision tree,'' in \emph{Advances in Neural Information Processing
+Systems}, vol.~30, 2017, pp.~3149--3157.
+
+\bibitem{xgboost} T. Chen and C. Guestrin, ``XGBoost: A scalable tree boosting
+system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and
+Data Mining}, 2016, pp.~785--794.
+
+\bibitem{rgcn} M. Schlichtkrull, T. N. Kipf, P. Bloem, R. van den Berg,
+I. Titov, and M. Welling, ``Modeling relational data with graph convolutional
+networks,'' in \emph{Proc. European Semantic Web Conf.}, 2018, pp.~593--607.
+
+\bibitem{catboost} L. Prokhorenkova, G. Gusev, A. Vorobev, A. V. Dorogush,
+and A. Gulin, ``CatBoost: Unbiased boosting with categorical features,'' in
+\emph{Advances in Neural Information Processing Systems}, vol.~31, 2018.
+\end{thebibliography}
+
+\end{document}
