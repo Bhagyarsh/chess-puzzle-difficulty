@@ -8,3 +8,4 @@ xgboost==3.4.1
 torch==2.15.0
 catboost==1.2.10
 scikit-learn==1.10.0
+matplotlib==3.11.2

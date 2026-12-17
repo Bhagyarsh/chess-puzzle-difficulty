@@ -215,7 +215,7 @@ Table~\ref{tab:trees} shows the effect of features, data and model size. The
 36-feature all-puzzle figure comes from a random sample of 100,000 puzzles; rows
 with 400,000 training puzzles were tested on 100,000 reliable puzzles. XGBoost
 and LightGBM with 63 leaves differ by less than one point. Both reached the
-15,000-tree limit, and each was run once.
+15,000-tree limit; Table~\ref{tab:seeds} repeats both with three seeds.
 
 \begin{table}[t]
 \caption{Boosted trees: MAE on the test set}
@@ -445,7 +445,8 @@ have not tried one.
 
 \textbf{How the board is represented matters.} The graph network, which is told
 which pieces attack and defend each other, is clearly more accurate than the
-board network trained on the same puzzles. Each was run once.
+board network trained on the same puzzles. The graph network varied by
+under 0.2 points over three seeds; the board network was run once.
 
 \section{Limitations}
 \begin{itemize}
