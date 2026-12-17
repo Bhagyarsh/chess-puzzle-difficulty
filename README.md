@@ -157,8 +157,8 @@ These are the papers the paper cites, with links where we found one.
 
 11. G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye and T.-Y. Liu,
     "LightGBM: A highly efficient gradient boosting decision tree," in
-    *Advances in Neural Information Processing Systems*, vol. 30, 2017.
-    [Paper](https://proceedings.neurips.cc/paper/2017/file/6449f44a102fde848669bdd9eb6b76fa-Paper.pdf)
+    *Advances in Neural Information Processing Systems*, vol. 30, 2017,
+    pp. 3146–3154. [Paper](https://proceedings.neurips.cc/paper/2017/file/6449f44a102fde848669bdd9eb6b76fa-Paper.pdf)
 12. T. Chen and C. Guestrin, "XGBoost: A scalable tree boosting system," in
     *Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining*,
     2016, pp. 785–794. [doi:10.1145/2939672.2939785](https://doi.org/10.1145/2939672.2939785)
